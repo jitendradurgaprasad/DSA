@@ -1,0 +1,52 @@
+name: Daily DSA Sync & Email Reminder
+
+on:
+  schedule:
+    # Runs daily at 01:30 UTC (07:00 AM IST)
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "Optional Day override (1-54)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate daily logs, LinkedIn tracker & send Gmail reminder
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER || 'mjdp4317@gmail.com' }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          RECIPIENT_EMAIL: mjdp4317@gmail.com
+          SITE_URL: ${{ vars.SITE_URL || 'https://dsa-daily-mastery.vercel.app' }}
+          DAY_OVERRIDE: ${{ github.event.inputs.day }}
+        run: node scripts/daily-sync-and-email.mjs
+
+      - name: Commit & push daily progress update to GitHub
+        run: |
+          git config user.name "Medisetti Jitendra Durga Prasad"
+          git config user.email "mjdp4317@gmail.com"
+          git add data/progress.json PROGRESS.md LINKEDIN_POST.md daily-logs/
+          if git diff --staged --quiet; then
+            echo "No new changes to commit."
+          else
+            git commit -m "chore(daily): DSA progress sync & daily log ($(date -u +%F))"
+            git push
+          fi
