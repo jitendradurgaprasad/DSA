@@ -71,7 +71,7 @@ export function buildDailyReminderEmail(
     `- Full Problem Bank: ${stats.uniqueSolved}/${stats.uniqueTotal} unique solved`,
     `- Topics Core Completed: ${stats.topicsCoreCompleted}/${stats.totalTopics}`,
     ``,
-    `Once you finish a problem, open your checklist to tick it off and update your LinkedIn tracker:`,
+    `Once you finish a problem, open your checklist link below to tick it off and update your LinkedIn tracker:`,
     `${checklistUrl}`,
     ``,
     `GitHub Repo: ${curriculum.meta.repoUrl}`,
@@ -142,18 +142,12 @@ export function buildDailyReminderEmail(
                 ${problemCardsHtml}
               </table>
 
-              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:18px 0 16px 0;">
-                <tr>
-                  <td align="center" bgcolor="#0f172a" style="border-radius:8px;">
-                    <a href="${checklistUrl}" style="display:inline-block;padding:12px 20px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">
-                      Open Day ${day} Checklist &amp; Mark Done
-                    </a>
-                  </td>
-                </tr>
-              </table>
+              <p style="margin:18px 0 8px 0;font-size:14px;line-height:1.5;color:#0f172a;">
+                Open your Day ${day} checklist to mark solved problems:<br />
+                <a href="${checklistUrl}" style="color:#2563eb;font-weight:600;text-decoration:underline;">${checklistUrl}</a>
+              </p>
 
               <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;">
-                Checklist URL: <a href="${checklistUrl}" style="color:#475569;">${checklistUrl}</a><br />
                 GitHub Tracker: <a href="${curriculum.meta.repoUrl}" style="color:#475569;">${curriculum.meta.repoUrl}</a>
               </p>
             </td>

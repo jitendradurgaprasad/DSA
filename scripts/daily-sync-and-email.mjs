@@ -209,15 +209,12 @@ if (gmailPass) {
         (${coreSolved}/${curriculum.meta.coreProblems} in 30-day core).
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${htmlRows}</table>
-      <table role="presentation" cellspacing="0" cellpadding="0" style="margin:18px 0 16px 0;">
-        <tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;">
-          <a href="${checklistUrl}" style="display:inline-block;padding:12px 20px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">
-            Open Day ${activeDay} Checklist &amp; Mark Done
-          </a>
-        </td></tr>
-      </table>
+      <p style="margin:18px 0 8px 0;font-size:14px;line-height:1.5;color:#0f172a;">
+        Open your Day ${activeDay} checklist to mark solved problems:<br />
+        <a href="${checklistUrl}" style="color:#2563eb;font-weight:600;text-decoration:underline;">${checklistUrl}</a>
+      </p>
       <p style="margin:0;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;">
-        Checklist: <a href="${checklistUrl}" style="color:#475569;">${checklistUrl}</a>
+        GitHub Tracker: <a href="${curriculum.meta.repoUrl}" style="color:#475569;">${curriculum.meta.repoUrl}</a>
       </p>
     </td></tr>
   </table>
