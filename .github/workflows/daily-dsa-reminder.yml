@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       day:
-        description: "Optional Day override (1-54)"
+        description: "Optional Day override (1-90)"
         required: false
         default: ""
 
@@ -47,6 +47,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No new changes to commit."
           else
-            git commit -m "chore(daily): DSA progress sync & daily log ($(date -u +%F))"
+            git commit -m "chore(daily): Striver A2Z Python sync & daily log ($(date -u +%F))"
             git push
           fi

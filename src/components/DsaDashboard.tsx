@@ -4,17 +4,24 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Award,
+  Bell,
+  Bookmark,
   BookOpen,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
+  Code2,
+  Compass,
   Copy,
   ExternalLink,
   Flame,
   Github,
+  Layers,
   Lightbulb,
   Linkedin,
   Mail,
@@ -32,16 +39,28 @@ import {
   getDayPlan,
   getDayProblems,
 } from "@/lib/curriculum";
-import { buildDailyReminderEmail, ANTI_SPAM_PRACTICES } from "@/lib/emailTemplate";
+import {
+  ANTI_SPAM_PRACTICES,
+  buildDailyReminderEmail,
+} from "@/lib/emailTemplate";
 import {
   generateLinkedInPost,
   type LinkedInTemplateStyle,
 } from "@/lib/linkedin";
 import type { ProblemEntry, ProgressState } from "@/lib/types";
 
-type TabId = "today" | "schedule" | "topics" | "linkedin" | "automation";
+type TabId = "today" | "guide" | "topics" | "schedule" | "linkedin" | "automation";
 
-const STORAGE_KEY = "dsa-daily-mastery-progress-v1";
+const STORAGE_KEY = "striver-a2z-python-progress-v2";
+const NOTIF_LAST_FIRED_KEY = "striver-a2z-last-notif-date";
+
+const PHASES = [
+  "all",
+  "Phase 1: Foundations",
+  "Phase 2: Core Data Structures & Recursion",
+  "Phase 3: Trees, Graphs & Dynamic Programming",
+  "Phase 4: Tries & Advanced Strings",
+] as const;
 
 interface Props {
   initialProgress: ProgressState;
@@ -74,14 +93,23 @@ export default function DsaDashboard({
   );
   const [siteUrl, setSiteUrl] = useState(initialSiteUrl);
 
-  // Schedule & topic filters
-  const [scheduleFilter, setScheduleFilter] = useState<"core" | "all">("core");
+  // Guide state
+  const [guidePhase, setGuidePhase] = useState<string>("all");
+  const [expandedStepIds, setExpandedStepIds] = useState<Record<number, boolean>>({
+    1: true,
+    2: true,
+    3: true,
+  });
+  const [copiedCodeStep, setCopiedCodeStep] = useState<number | null>(null);
+
+  // Schedule & Sheet filters
+  const [schedulePhase, setSchedulePhase] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [topicFilter, setTopicFilter] = useState<number | "all">("all");
   const [diffFilter, setDiffFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "todo" | "done">(
-    "all"
-  );
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "todo" | "done" | "review"
+  >("all");
 
   // LinkedIn composer state
   const [linkedinStyle, setLinkedinStyle] =
@@ -89,7 +117,7 @@ export default function DsaDashboard({
   const [customLinkedinDraft, setCustomLinkedinDraft] = useState<string>("");
   const [copiedLinkedin, setCopiedLinkedin] = useState(false);
 
-  // Email test state
+  // Email & Desktop Notification state
   const [emailPreviewMode, setEmailPreviewMode] = useState<"html" | "text">(
     "html"
   );
@@ -98,16 +126,29 @@ export default function DsaDashboard({
     ok: boolean;
     message: string;
   } | null>(null);
+  const [notifPermission, setNotifPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
 
-  // Hydrate from localStorage + URL query (?day=N) + live /api/progress
+  // Hydrate from localStorage + URL query (?day=N, ?tab=guide) + /api/health
   useEffect(() => {
     if (typeof window !== "undefined") {
       setSiteUrl(window.location.origin);
+      if ("Notification" in window) {
+        setNotifPermission(window.Notification.permission);
+      } else {
+        setNotifPermission("unsupported");
+      }
+
       const cached = window.localStorage.getItem(STORAGE_KEY);
       if (cached) {
         try {
           const parsed = JSON.parse(cached) as ProgressState;
-          if (parsed.completedIds.length >= initialProgress.completedIds.length) {
+          if (
+            (parsed.completedIds?.length ?? 0) >=
+            (initialProgress.completedIds?.length ?? 0)
+          ) {
             setProgress({ ...DEFAULT_PROGRESS, ...parsed });
           }
         } catch {
@@ -129,6 +170,16 @@ export default function DsaDashboard({
       }
     }
 
+    const tabParam = searchParams.get("tab") as TabId | null;
+    if (
+      tabParam &&
+      ["today", "guide", "topics", "schedule", "linkedin", "automation"].includes(
+        tabParam
+      )
+    ) {
+      setActiveTab(tabParam);
+    }
+
     fetch("/api/health")
       .then((r) => r.json())
       .then((h) => {
@@ -147,6 +198,47 @@ export default function DsaDashboard({
     () => new Set(progress.completedIds),
     [progress.completedIds]
   );
+  const reviewSet = useMemo(
+    () => new Set(progress.reviewIds || []),
+    [progress.reviewIds]
+  );
+
+  // In-browser scheduled reminder check (fires once per day at reminderTime when tab is open)
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      window.Notification.permission !== "granted"
+    ) {
+      return;
+    }
+
+    const checkReminder = () => {
+      const targetTime = progress.reminderTime || "07:00";
+      const now = new Date();
+      const todayIso = now.toISOString().slice(0, 10);
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
+      const lastFired = window.localStorage.getItem(NOTIF_LAST_FIRED_KEY);
+      if (hhmm >= targetTime && lastFired !== todayIso) {
+        const todaysProblems = getDayProblems(stats.currentDay);
+        new window.Notification(
+          `Striver A2Z Day ${stats.currentDay} (Python)`,
+          {
+            body: `Today's ${todaysProblems.length} problems: ${todaysProblems
+              .map((p) => p.title)
+              .join(" • ")}`,
+          }
+        );
+        window.localStorage.setItem(NOTIF_LAST_FIRED_KEY, todayIso);
+      }
+    };
+
+    checkReminder();
+    const timer = window.setInterval(checkReminder, 60_000);
+    return () => window.clearInterval(timer);
+  }, [progress.reminderTime, stats.currentDay]);
 
   const dayPlan = useMemo(() => getDayPlan(selectedDay), [selectedDay]);
   const dayProblems = useMemo(() => getDayProblems(selectedDay), [selectedDay]);
@@ -210,7 +302,20 @@ export default function DsaDashboard({
     const actionWord = exists ? "uncheck" : "solve";
     persistProgress(
       next,
-      `chore(dsa): ${actionWord} #${problem.id} ${problem.title} (${nextIds.length}/${curriculum.meta.uniqueProblems})`
+      `chore(striver): ${actionWord} ${problem.title} (${nextIds.length}/${curriculum.meta.uniqueProblems})`
+    );
+  }
+
+  function toggleReview(problem: ProblemEntry) {
+    const current = progress.reviewIds || [];
+    const exists = current.includes(problem.id);
+    const nextReview = exists
+      ? current.filter((id) => id !== problem.id)
+      : [...current, problem.id];
+    const next: ProgressState = { ...progress, reviewIds: nextReview };
+    persistProgress(
+      next,
+      `chore(revision): ${exists ? "unmark" : "bookmark"} ${problem.title}`
     );
   }
 
@@ -228,7 +333,7 @@ export default function DsaDashboard({
   async function saveNotesToServer() {
     await persistProgress(
       progress,
-      `docs(notes): update problem notes (${progress.completedIds.length} solved)`
+      `docs(notes): update Python notes (${progress.completedIds.length} solved)`
     );
   }
 
@@ -259,6 +364,55 @@ export default function DsaDashboard({
     setTimeout(() => setCopiedLinkedin(false), 2000);
   }
 
+  async function handleCopyStarterCode(stepId: number, code: string) {
+    await navigator.clipboard.writeText(code);
+    setCopiedCodeStep(stepId);
+    setTimeout(() => setCopiedCodeStep(null), 1800);
+  }
+
+  async function handleEnableNotifications() {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotifPermission("unsupported");
+      setNotifFeedback("Desktop notifications are not supported in this browser.");
+      return;
+    }
+    const perm = await window.Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === "granted") {
+      setNotifFeedback(
+        `Desktop notifications enabled! Scheduled daily at ${
+          progress.reminderTime || "07:00"
+        }.`
+      );
+      new window.Notification("Striver A2Z (Python) Reminders Active", {
+        body: `Day 1 starts tomorrow (${curriculum.meta.startDate}). You're all set!`,
+      });
+    } else {
+      setNotifFeedback(
+        "Notification permission was denied. Allow notifications in your browser site settings if you want desktop popups."
+      );
+    }
+  }
+
+  function handleTestNotification() {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      window.Notification.permission !== "granted"
+    ) {
+      setNotifFeedback("Enable browser notifications first.");
+      return;
+    }
+    const items = getDayProblems(selectedDay);
+    new window.Notification(
+      `Striver A2Z Day ${selectedDay} (${dayPlan.date})`,
+      {
+        body: items.map((p, idx) => `${idx + 1}. ${p.title}`).join(" | "),
+      }
+    );
+    setNotifFeedback(`Sent test desktop notification for Day ${selectedDay}.`);
+  }
+
   async function handleSendTestEmail() {
     setSendingEmail(true);
     setEmailFeedback(null);
@@ -272,7 +426,7 @@ export default function DsaDashboard({
       if (res.ok && data.ok) {
         setEmailFeedback({
           ok: true,
-          message: `Sent Day ${data.day} reminder to ${data.to} (Message ID: ${data.messageId})`,
+          message: `Sent Day ${data.day} Striver A2Z reminder to ${data.to} (Message ID: ${data.messageId})`,
         });
       } else {
         setEmailFeedback({
@@ -305,8 +459,10 @@ export default function DsaDashboard({
               return false;
             if (statusFilter === "done" && !doneSet.has(p.id)) return false;
             if (statusFilter === "todo" && doneSet.has(p.id)) return false;
+            if (statusFilter === "review" && !reviewSet.has(p.id)) return false;
             if (q) {
-              const hay = `${p.id} ${p.title} ${p.topicName}`.toLowerCase();
+              const hay =
+                `${p.id} ${p.leetcodeId ?? ""} ${p.title} ${p.topicName} ${p.subStep} ${p.pythonTip}`.toLowerCase();
               if (!hay.includes(q)) return false;
             }
             return true;
@@ -314,13 +470,21 @@ export default function DsaDashboard({
         return { topic: t, problems };
       })
       .filter((g) => g.problems.length > 0);
-  }, [topicFilter, diffFilter, statusFilter, searchQuery, doneSet]);
+  }, [topicFilter, diffFilter, statusFilter, searchQuery, doneSet, reviewSet]);
+
+  const filteredGuideSteps = useMemo(() => {
+    if (guidePhase === "all") return curriculum.topics;
+    return curriculum.topics.filter((t) => t.phase === guidePhase);
+  }, [guidePhase]);
 
   const corePct = Math.round((stats.coreSolved / stats.coreTotal) * 100);
   const totalPct = Math.round((stats.uniqueSolved / stats.uniqueTotal) * 100);
   const linkedinShareUrl = `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(
     customLinkedinDraft
   )}`;
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const startsTomorrow = todayIso < curriculum.meta.startDate;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -329,20 +493,24 @@ export default function DsaDashboard({
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/30">
-              <Target className="h-5 w-5 text-emerald-400" />
+              <Code2 className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                  DSA 30-Day Mastery
+                  Striver A2Z DSA Tracker
                 </h1>
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-500/30">
+                  Python Edition
+                </span>
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30">
-                  3 Problems / Day
+                  3-Month Plan (5–6 / Day)
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                27 Topics &middot; 90 Core (30 Days) &middot; 161 Unique Ranked
-                Problems
+                18 Steps &middot; {curriculum.meta.uniqueProblems} Problems &middot;{" "}
+                {curriculum.meta.totalDays} Days ({curriculum.meta.startDate} &rarr;{" "}
+                {curriculum.meta.endDate ?? "2027-03-07"})
               </p>
             </div>
           </div>
@@ -364,14 +532,14 @@ export default function DsaDashboard({
                 ? "GitHub Synced"
                 : githubConfigured
                 ? "Sync Ready"
-                : "Local Cache (Add GITHUB_TOKEN to push live)"}
+                : "Local Cache (Add GITHUB_TOKEN for live sync)"}
             </span>
 
             <button
               onClick={() =>
                 persistProgress(
                   progress,
-                  `chore(manual-sync): ${stats.uniqueSolved}/${stats.uniqueTotal} solved`
+                  `chore(manual-sync): ${stats.uniqueSolved}/${stats.uniqueTotal} Striver A2Z solved`
                 )
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 ring-1 ring-slate-700 transition hover:bg-slate-700"
@@ -381,45 +549,64 @@ export default function DsaDashboard({
             </button>
 
             <a
-              href={curriculum.meta.repoUrl}
+              href={curriculum.meta.tufSheetUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 ring-1 ring-slate-700 transition hover:text-white"
             >
-              Repo <ExternalLink className="h-3 w-3" />
+              TUF Sheet <ExternalLink className="h-3 w-3" />
             </a>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+        {/* Tomorrow Kickoff Banner */}
+        {startsTomorrow && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/35 bg-gradient-to-r from-sky-950/60 via-slate-900 to-emerald-950/40 p-4">
+            <div className="flex items-start gap-3">
+              <Compass className="mt-0.5 h-5 w-5 shrink-0 text-sky-400" />
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  Kickoff Tomorrow Morning ({curriculum.meta.startDate} at{" "}
+                  {progress.reminderTime || "07:00"} AM IST)
+                </p>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Today is your orientation day! Browse the{" "}
+                  <strong className="text-sky-300">DSA Beginner Guide</strong> to
+                  see what all 18 Steps cover in Python, then enable reminders in{" "}
+                  <strong className="text-emerald-300">
+                    Reminders &amp; Notifications
+                  </strong>
+                  .
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setActiveTab("guide")}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Explore 18-Step DSA Guide
+              </button>
+              <button
+                onClick={() => setActiveTab("automation")}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-slate-700"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                Setup Reminders
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* KPI Telemetry Row */}
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>30-Day Core Sprint</span>
-              <Calendar className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white">
-                {stats.coreSolved}
-              </span>
-              <span className="text-sm text-slate-400">
-                / {stats.coreTotal} ({corePct}%)
-              </span>
-            </div>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
-                style={{ width: `${corePct}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>All 27 Topics Bank</span>
-              <Award className="h-4 w-4 text-sky-400" />
+              <span>Full Striver A2Z Sheet</span>
+              <Award className="h-4 w-4 text-emerald-400" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-white">
@@ -431,7 +618,7 @@ export default function DsaDashboard({
             </div>
             <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
               <div
-                className="h-full rounded-full bg-sky-500 transition-all"
+                className="h-full rounded-full bg-emerald-500 transition-all"
                 style={{ width: `${totalPct}%` }}
               />
             </div>
@@ -439,20 +626,41 @@ export default function DsaDashboard({
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Topics Core Completed</span>
+              <span>Phase 1: Foundations (Steps 1–5)</span>
+              <Layers className="h-4 w-4 text-sky-400" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-white">
+                {stats.coreSolved}
+              </span>
+              <span className="text-sm text-slate-400">
+                / {stats.coreTotal} ({corePct}%)
+              </span>
+            </div>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                className="h-full rounded-full bg-sky-500 transition-all"
+                style={{ width: `${corePct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>Steps &amp; Revision Queue</span>
               <BookOpen className="h-4 w-4 text-violet-400" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-white">
-                {stats.topicsCoreCompleted}
+                {stats.topicsCompleted}
               </span>
               <span className="text-sm text-slate-400">
-                / {stats.totalTopics} topics
+                / {stats.totalTopics} steps done
               </span>
             </div>
             <p className="mt-2 text-xs text-slate-400">
               E {stats.easySolved} &middot; M {stats.mediumSolved} &middot; H{" "}
-              {stats.hardSolved}
+              {stats.hardSolved} &middot; {stats.reviewCount} bookmarked
             </p>
           </div>
 
@@ -470,7 +678,7 @@ export default function DsaDashboard({
               </span>
             </div>
             <p className="mt-2 text-xs text-slate-400">
-              Reminders &rarr; {curriculum.meta.recipientEmail}
+              Daily Email &rarr; {curriculum.meta.recipientEmail}
             </p>
           </div>
         </section>
@@ -479,18 +687,23 @@ export default function DsaDashboard({
         <nav className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
           {(
             [
-              { id: "today", label: "Today's 3 Problems", icon: Target },
+              { id: "today", label: "Today's Mission", icon: Target },
+              { id: "guide", label: "DSA Beginner Guide (Today)", icon: Compass },
+              {
+                id: "topics",
+                label: `Striver A2Z Sheet (${curriculum.meta.uniqueProblems})`,
+                icon: BookOpen,
+              },
               {
                 id: "schedule",
-                label: "30-Day & 54-Day Plan",
+                label: `${curriculum.meta.totalDays}-Day Roadmap`,
                 icon: Calendar,
               },
-              { id: "topics", label: "27 Topics Ranked", icon: BookOpen },
               { id: "linkedin", label: "LinkedIn Tracker", icon: Linkedin },
               {
                 id: "automation",
-                label: "Email & Anti-Spam Hub",
-                icon: Mail,
+                label: "Reminders & Notifications",
+                icon: Bell,
               },
             ] as const
           ).map((tab) => {
@@ -513,18 +726,19 @@ export default function DsaDashboard({
           })}
         </nav>
 
-        {/* TAB 1: TODAY'S 3 PROBLEMS */}
+        {/* TAB 1: TODAY'S MISSION */}
         {activeTab === "today" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
                     Day {dayPlan.day} of {curriculum.meta.totalDays}
                   </span>
-                  <span className="text-xs text-slate-400">
-                    {dayPlan.phase}
+                  <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                    {dayPlan.date}
                   </span>
+                  <span className="text-xs text-slate-400">{dayPlan.phase}</span>
                 </div>
                 <h2 className="mt-1 text-lg font-bold text-white">
                   {dayPlan.title}
@@ -547,7 +761,7 @@ export default function DsaDashboard({
                 >
                   {curriculum.days.map((d) => (
                     <option key={d.day} value={d.day}>
-                      Day {d.day} ({d.day <= 30 ? "Core" : "Mastery"})
+                      Day {d.day} ({d.date})
                     </option>
                   ))}
                 </select>
@@ -574,9 +788,17 @@ export default function DsaDashboard({
               </div>
             </div>
 
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3 text-xs text-slate-300">
+              <strong className="text-emerald-300">How to solve daily:</strong>{" "}
+              Click <span className="text-sky-300 font-medium">Solve on LeetCode</span> (255 problems) &rarr; code &amp; pass all tests in{" "}
+              <strong className="text-white">Python 3</strong> &rarr; return here and tick the checkbox. For{" "}
+              <span className="text-amber-300 font-medium">takeUforward</span> foundational/classic problems (201 problems), solve in Python locally or on TUF, verify with edge cases, then mark done!
+            </div>
+
             <div className="space-y-3">
               {dayProblems.map((p, idx) => {
                 const isDone = doneSet.has(p.id);
+                const isReview = reviewSet.has(p.id);
                 const hintOpen = Boolean(revealedHints[p.key]);
                 return (
                   <div
@@ -592,7 +814,7 @@ export default function DsaDashboard({
                         <button
                           type="button"
                           onClick={() => toggleProblem(p)}
-                          aria-label={`Mark #${p.id} ${p.title} as ${
+                          aria-label={`Mark ${p.title} as ${
                             isDone ? "not done" : "done"
                           }`}
                           className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 transition ${
@@ -607,20 +829,18 @@ export default function DsaDashboard({
                         <div>
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="rounded bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-300">
-                              Rank #{idx + 1} Today (Overall #{p.globalRank})
+                              Slot #{idx + 1} &middot; A2Z #{p.id}
                             </span>
                             <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
-                              {p.topicId}. {p.topicName}
+                              Step {p.topicId}: {p.topicName}
+                            </span>
+                            <span className="rounded bg-slate-800/70 px-2 py-0.5 text-slate-400">
+                              {p.subStep}
                             </span>
                             <DifficultyBadge difficulty={p.difficulty} />
-                            {p.paid && (
-                              <span className="rounded bg-amber-500/20 px-2 py-0.5 font-medium text-amber-200">
-                                Premium
-                              </span>
-                            )}
-                            {p.isCrossTopicDuplicate && (
-                              <span className="rounded bg-sky-500/15 px-2 py-0.5 text-sky-300">
-                                Shared: Hashing + Heap
+                            {p.leetcodeId && (
+                              <span className="rounded bg-sky-500/15 px-2 py-0.5 font-medium text-sky-300">
+                                LC #{p.leetcodeId}
                               </span>
                             )}
                           </div>
@@ -632,11 +852,18 @@ export default function DsaDashboard({
                                 : "text-white"
                             }`}
                           >
-                            #{p.id}. {p.title}
+                            {p.title}
                           </h3>
                           <p className="mt-1 text-sm text-slate-300">
                             {p.whyImportant}
                           </p>
+                          <div className="mt-2.5 inline-flex items-start gap-2 rounded-xl border border-sky-500/25 bg-sky-950/30 px-3 py-2 text-xs text-sky-200">
+                            <Code2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                            <span>
+                              <strong className="text-sky-300">Python Tip:</strong>{" "}
+                              {p.pythonTip}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
@@ -647,22 +874,36 @@ export default function DsaDashboard({
                           rel="noreferrer"
                           className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
                         >
-                          Solve on LeetCode
+                          Solve on {p.platform}
                           <ExternalLink className="h-4 w-4" />
                         </a>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRevealedHints((prev) => ({
-                              ...prev,
-                              [p.key]: !prev[p.key],
-                            }))
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 ring-1 ring-slate-700 hover:text-white"
-                        >
-                          <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
-                          {hintOpen ? "Hide Pattern Cue" : "Show Pattern Cue"}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleReview(p)}
+                            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition ${
+                              isReview
+                                ? "bg-amber-500/20 text-amber-200 ring-amber-500/40"
+                                : "bg-slate-800 text-slate-300 ring-slate-700 hover:text-white"
+                            }`}
+                          >
+                            <Bookmark className="h-3.5 w-3.5" />
+                            {isReview ? "Bookmarked" : "Revise Later"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedHints((prev) => ({
+                                ...prev,
+                                [p.key]: !prev[p.key],
+                              }))
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 ring-1 ring-slate-700 hover:text-white"
+                          >
+                            <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
+                            {hintOpen ? "Hide Hint" : "Pattern Hint"}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -678,7 +919,7 @@ export default function DsaDashboard({
                         type="text"
                         value={progress.notes[String(p.id)] ?? ""}
                         onChange={(e) => updateProblemNote(p.id, e.target.value)}
-                        placeholder="Quick note (time complexity, edge case, mistake to remember)..."
+                        placeholder="Python note (time/space complexity, edge case, trick to remember)..."
                         className="w-full rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
                       />
                       <button
@@ -704,9 +945,8 @@ export default function DsaDashboard({
                       {stats.uniqueTotal} total solved)
                     </p>
                     <p className="text-xs text-emerald-300/80">
-                      Ready to share your milestone on LinkedIn or advance to
-                      Day {Math.min(curriculum.meta.totalDays, selectedDay + 1)}
-                      .
+                      Share your Striver A2Z Python update on LinkedIn or advance
+                      to Day {Math.min(curriculum.meta.totalDays, selectedDay + 1)}.
                     </p>
                   </div>
                 </div>
@@ -732,46 +972,420 @@ export default function DsaDashboard({
           </section>
         )}
 
-        {/* TAB 2: 30-DAY & 54-DAY SCHEDULE */}
+        {/* TAB 2: BEGINNER DSA GUIDE (FOR TODAY'S ORIENTATION) */}
+        {activeTab === "guide" && (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="rounded-md bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-300">
+                    Start Here Today &middot; Beginner Orientation
+                  </span>
+                  <h2 className="mt-2 text-lg font-bold text-white">
+                    What is What in DSA? (All 18 Striver Steps Explained for Python)
+                  </h2>
+                  <p className="mt-1 max-w-3xl text-sm text-slate-300">
+                    Read through these 18 steps today so every topic feels familiar
+                    before you start solving Day 1 tomorrow morning (
+                    {curriculum.meta.startDate}). Each step shows what it is, a
+                    real-world analogy, and the exact Python tools you will use.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {PHASES.map((ph) => (
+                    <button
+                      key={ph}
+                      onClick={() => setGuidePhase(ph)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        guidePhase === ph
+                          ? "bg-sky-500 text-slate-950"
+                          : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      }`}
+                    >
+                      {ph === "all" ? "All 18 Steps" : ph.split(":")[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3 text-xs text-slate-300">
+              <strong className="text-emerald-300">How to solve daily:</strong>{" "}
+              Click <span className="text-sky-300 font-medium">Solve on LeetCode</span> (255 problems) &rarr; code &amp; pass all tests in{" "}
+              <strong className="text-white">Python 3</strong> &rarr; return here and tick the checkbox. For{" "}
+              <span className="text-amber-300 font-medium">takeUforward</span> foundational/classic problems (201 problems), solve in Python locally or on TUF, verify with edge cases, then mark done!
+            </div>
+
+            <div className="space-y-3">
+              {filteredGuideSteps.map((step) => {
+                const isOpen = Boolean(expandedStepIds[step.id]);
+                const solvedInStep = step.problemIds.filter((id) =>
+                  doneSet.has(id)
+                ).length;
+                return (
+                  <div
+                    key={step.id}
+                    className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedStepIds((prev) => ({
+                            ...prev,
+                            [step.id]: !prev[step.id],
+                          }))
+                        }
+                        className="flex items-center gap-3 text-left"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-sm font-bold text-emerald-300 ring-1 ring-emerald-500/30">
+                          {step.id}
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base font-bold text-white">
+                              Step {step.id}: {step.name}
+                            </h3>
+                            <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                              {step.problemIds.length} problems
+                            </span>
+                            <span className="rounded bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300">
+                              {step.phase}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-400">
+                            {step.description}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                          {solvedInStep}/{step.problemIds.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTopicFilter(step.id);
+                            setActiveTab("topics");
+                          }}
+                          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700"
+                        >
+                          Open Problems
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedStepIds((prev) => ({
+                              ...prev,
+                              [step.id]: !prev[step.id],
+                            }))
+                          }
+                          aria-label={`Toggle Step ${step.id} details`}
+                          className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+                        >
+                          {isOpen ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-800 pt-4 lg:grid-cols-2">
+                        <div className="space-y-3">
+                          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                              What is it?
+                            </p>
+                            <p className="mt-1 text-sm leading-relaxed text-slate-200">
+                              {step.beginnerSummary}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+                              Real-World Analogy
+                            </p>
+                            <p className="mt-1 text-sm text-slate-300">
+                              {step.realWorldAnalogy}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+                              Python Tools You&apos;ll Use
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {step.pythonToolkit.map((tool) => (
+                                <span
+                                  key={tool}
+                                  className="rounded-lg bg-sky-500/10 px-2.5 py-1 font-mono text-xs text-sky-200 ring-1 ring-sky-500/20"
+                                >
+                                  {tool}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-slate-300">
+                                Python Pattern Starter
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyStarterCode(
+                                    step.id,
+                                    step.pythonStarterCode
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                              >
+                                <Copy className="h-3 w-3" />
+                                {copiedCodeStep === step.id
+                                  ? "Copied!"
+                                  : "Copy"}
+                              </button>
+                            </div>
+                            <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900/90 p-3 font-mono text-xs leading-relaxed text-emerald-200">
+                              {step.pythonStarterCode}
+                            </pre>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: FULL STRIVER A2Z SHEET (456 PROBLEMS) */}
+        {activeTab === "topics" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+              <div className="relative min-w-[200px] flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search problem title, LeetCode #, Step, or Python tip..."
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <select
+                value={topicFilter}
+                onChange={(e) =>
+                  setTopicFilter(
+                    e.target.value === "all" ? "all" : Number(e.target.value)
+                  )
+                }
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
+              >
+                <option value="all">All 18 Steps</option>
+                {curriculum.topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Step {t.id}: {t.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={diffFilter}
+                onChange={(e) => setDiffFilter(e.target.value)}
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
+              >
+                <option value="all">All Difficulties</option>
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+              <select
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(
+                    e.target.value as "all" | "todo" | "done" | "review"
+                  )
+                }
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
+              >
+                <option value="all">All Status</option>
+                <option value="todo">Unsolved</option>
+                <option value="done">Completed</option>
+                <option value="review">Bookmarked for Revision</option>
+              </select>
+            </div>
+
+            <div className="space-y-4">
+              {filteredTopics.map(({ topic, problems }) => {
+                const topicDone = topic.problemIds.filter((id) =>
+                  doneSet.has(id)
+                ).length;
+                const pct = Math.round(
+                  (topicDone / topic.problemIds.length) * 100
+                );
+                return (
+                  <div
+                    key={topic.id}
+                    className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-white">
+                            Step {topic.id}: {topic.name}
+                          </h3>
+                          <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                            {topic.phase}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400">
+                          {topic.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-slate-800 sm:block">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-emerald-300">
+                          {topicDone} / {topic.problemIds.length} solved
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 divide-y divide-slate-800/70">
+                      {problems.map((p) => {
+                        const checked = doneSet.has(p.id);
+                        const isRev = reviewSet.has(p.id);
+                        return (
+                          <div
+                            key={p.key}
+                            className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                          >
+                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleProblem(p)}
+                                className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-500"
+                              />
+                              <span className="w-12 shrink-0 text-xs font-semibold text-amber-300">
+                                #{p.id}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <a
+                                    href={p.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className={`text-sm font-medium hover:text-sky-300 ${
+                                      checked
+                                        ? "text-slate-500 line-through"
+                                        : "text-slate-100"
+                                    }`}
+                                  >
+                                    {p.title}
+                                  </a>
+                                  {p.leetcodeId && (
+                                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] text-sky-300">
+                                      LC #{p.leetcodeId}
+                                    </span>
+                                  )}
+                                  <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[11px] text-slate-400">
+                                    {p.subStep}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate text-xs text-slate-400">
+                                  <span className="text-sky-400">Python:</span>{" "}
+                                  {p.pythonTip}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-xs">
+                              <button
+                                onClick={() => toggleReview(p)}
+                                title="Bookmark for revision"
+                                className={`rounded p-1.5 transition ${
+                                  isRev
+                                    ? "bg-amber-500/20 text-amber-300"
+                                    : "bg-slate-800 text-slate-400 hover:text-white"
+                                }`}
+                              >
+                                <Bookmark className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedDay(p.day);
+                                  setActiveTab("today");
+                                }}
+                                className="rounded bg-slate-800 px-2 py-1 text-slate-300 hover:bg-slate-700"
+                              >
+                                Day {p.day}
+                              </button>
+                              <DifficultyBadge difficulty={p.difficulty} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 4: 90-DAY (3-MONTH) ROADMAP */}
         {activeTab === "schedule" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
               <div>
                 <h2 className="text-base font-bold text-white">
-                  Daily 3-Problem Roadmap
+                  {curriculum.meta.totalDays}-Day (3-Month) Striver A2Z Python Roadmap
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Days 1–30 cover all 27 topics (90 highest-importance free
-                  problems). Days 31–54 finish the remaining 72 slots.
+                  5 problems/day (Days 1–84) and 6/day (Days 85–90) from{" "}
+                  {curriculum.meta.startDate} to{" "}
+                  {curriculum.meta.endDate ?? "2027-03-07"} across 4 progressive
+                  phases.
                 </p>
               </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setScheduleFilter("core")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                    scheduleFilter === "core"
-                      ? "bg-emerald-500 text-slate-950"
-                      : "bg-slate-800 text-slate-300"
-                  }`}
-                >
-                  30-Day Core (Days 1–30)
-                </button>
-                <button
-                  onClick={() => setScheduleFilter("all")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                    scheduleFilter === "all"
-                      ? "bg-emerald-500 text-slate-950"
-                      : "bg-slate-800 text-slate-300"
-                  }`}
-                >
-                  All 54 Days (162 Slots)
-                </button>
+              <div className="flex flex-wrap gap-1.5">
+                {PHASES.map((ph) => (
+                  <button
+                    key={ph}
+                    onClick={() => setSchedulePhase(ph)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      schedulePhase === ph
+                        ? "bg-emerald-500 text-slate-950"
+                        : "bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    {ph === "all"
+                      ? `All ${curriculum.meta.totalDays} Days`
+                      : ph.split(":")[0]}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {curriculum.days
-                .filter((d) => scheduleFilter === "all" || d.day <= 30)
+                .filter(
+                  (d) => schedulePhase === "all" || d.phase === schedulePhase
+                )
                 .map((d) => {
                   const probs = getDayProblems(d.day);
                   const doneCount = probs.filter((p) =>
@@ -796,8 +1410,7 @@ export default function DsaDashboard({
                           className="text-left"
                         >
                           <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                            Day {d.day} &middot;{" "}
-                            {d.day <= 30 ? "Core" : "Mastery"}
+                            Day {d.day} &middot; {d.date}
                           </span>
                           <h3 className="text-sm font-bold text-white hover:underline">
                             {d.title}
@@ -810,7 +1423,7 @@ export default function DsaDashboard({
                               : "bg-slate-800 text-slate-300"
                           }`}
                         >
-                          {doneCount}/3
+                          {doneCount}/{probs.length}
                         </span>
                       </div>
 
@@ -839,7 +1452,7 @@ export default function DsaDashboard({
                                       : "text-slate-200"
                                   }`}
                                 >
-                                  #{p.id} {p.title}
+                                  {p.title}
                                 </a>
                               </div>
                               <DifficultyBadge difficulty={p.difficulty} />
@@ -854,144 +1467,7 @@ export default function DsaDashboard({
           </section>
         )}
 
-        {/* TAB 3: 27 TOPICS RANKED */}
-        {activeTab === "topics" && (
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search problem #, title, or topic..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-              <select
-                value={topicFilter}
-                onChange={(e) =>
-                  setTopicFilter(
-                    e.target.value === "all" ? "all" : Number(e.target.value)
-                  )
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
-              >
-                <option value="all">All 27 Topics</option>
-                {curriculum.topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.id}. {t.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={diffFilter}
-                onChange={(e) => setDiffFilter(e.target.value)}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
-              >
-                <option value="all">All Difficulties</option>
-                <option value="Easy">Easy</option>
-                <option value="Medium">Medium</option>
-                <option value="Hard">Hard</option>
-              </select>
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as "all" | "todo" | "done")
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
-              >
-                <option value="all">All Status</option>
-                <option value="todo">Unsolved</option>
-                <option value="done">Completed</option>
-              </select>
-            </div>
-
-            <div className="space-y-4">
-              {filteredTopics.map(({ topic, problems }) => {
-                const topicDone = topic.problemIds.filter((id) =>
-                  doneSet.has(id)
-                ).length;
-                return (
-                  <div
-                    key={topic.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                      <div>
-                        <h3 className="text-base font-bold text-white">
-                          {topic.id}. {topic.name}
-                        </h3>
-                        <p className="text-xs text-slate-400">
-                          {topic.description}
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-emerald-300">
-                        {topicDone} / {topic.problemIds.length} solved
-                      </span>
-                    </div>
-
-                    <div className="mt-3 divide-y divide-slate-800/70">
-                      {problems.map((p) => {
-                        const checked = doneSet.has(p.id);
-                        return (
-                          <div
-                            key={p.key}
-                            className="flex flex-wrap items-center justify-between gap-3 py-2.5"
-                          >
-                            <div className="flex items-center gap-3">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleProblem(p)}
-                                className="h-4 w-4 cursor-pointer accent-emerald-500"
-                              />
-                              <span className="w-12 text-xs font-semibold text-amber-300">
-                                Rank #{p.topicRank}
-                              </span>
-                              <a
-                                href={p.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={`text-sm font-medium hover:text-sky-300 ${
-                                  checked
-                                    ? "text-slate-500 line-through"
-                                    : "text-slate-100"
-                                }`}
-                              >
-                                #{p.id}. {p.title}
-                              </a>
-                              {p.paid && (
-                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-200">
-                                  Premium
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs">
-                              <button
-                                onClick={() => {
-                                  setSelectedDay(p.day);
-                                  setActiveTab("today");
-                                }}
-                                className="rounded bg-slate-800 px-2 py-1 text-slate-300 hover:bg-slate-700"
-                              >
-                                Day {p.day}
-                              </button>
-                              <DifficultyBadge difficulty={p.difficulty} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* TAB 4: LINKEDIN TRACKER */}
+        {/* TAB 5: LINKEDIN TRACKER */}
         {activeTab === "linkedin" && (
           <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
             <div className="space-y-4 lg:col-span-3">
@@ -999,12 +1475,11 @@ export default function DsaDashboard({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-white">
-                      LinkedIn Progress Post Composer
+                      LinkedIn Striver A2Z (Python) Post Composer
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Auto-tracks your live solved count ({stats.uniqueSolved}/
-                      {stats.uniqueTotal}) and syncs to LINKEDIN_POST.md on
-                      GitHub.
+                      Auto-tracks your solved count ({stats.uniqueSolved}/
+                      {stats.uniqueTotal}) and syncs to LINKEDIN_POST.md on GitHub.
                     </p>
                   </div>
                   <div className="flex gap-1.5">
@@ -1072,9 +1547,8 @@ export default function DsaDashboard({
                 <div className="mt-4 space-y-2.5">
                   {progress.linkedinPosts.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-700 p-4 text-xs text-slate-400">
-                      No LinkedIn updates logged yet. Solve today&apos;s 3
-                      problems, click &ldquo;Open &amp; Post on LinkedIn&rdquo;,
-                      and log your post here!
+                      No LinkedIn updates logged yet. Start Day 1 tomorrow, tick
+                      off your daily Python problems, and log your first update here!
                     </div>
                   ) : (
                     progress.linkedinPosts
@@ -1105,15 +1579,70 @@ export default function DsaDashboard({
           </section>
         )}
 
-        {/* TAB 5: EMAIL & ANTI-SPAM AUTOMATION HUB */}
+        {/* TAB 6: REMINDERS, NOTIFICATIONS & ANTI-SPAM EMAIL HUB */}
         {activeTab === "automation" && (
           <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
             <div className="space-y-4 lg:col-span-3">
+              {/* Browser Desktop Notification Card */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Bell className="h-5 w-5 text-sky-400" />
+                    <div>
+                      <h2 className="text-base font-bold text-white">
+                        Browser Desktop Notifications
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Permission:{" "}
+                        <span className="font-semibold text-slate-200">
+                          {notifPermission}
+                        </span>{" "}
+                        &middot; Fires daily at your chosen time while open
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="time"
+                      value={progress.reminderTime || "07:00"}
+                      onChange={(e) =>
+                        persistProgress(
+                          { ...progress, reminderTime: e.target.value },
+                          `chore(reminder): update reminder time to ${e.target.value}`
+                        )
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                    <button
+                      onClick={handleEnableNotifications}
+                      className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+                    >
+                      {notifPermission === "granted"
+                        ? "Notifications Active"
+                        : "Enable Notifications"}
+                    </button>
+                    <button
+                      onClick={handleTestNotification}
+                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700"
+                    >
+                      Test Popup
+                    </button>
+                  </div>
+                </div>
+                {notifFeedback && (
+                  <p className="mt-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
+                    {notifFeedback}
+                  </p>
+                )}
+              </div>
+
+              {/* Daily Email Preview */}
               <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-white">
-                      Daily Email Preview (Day {selectedDay})
+                    <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                      <Mail className="h-4 w-4 text-emerald-400" />
+                      Daily Gmail Reminder Preview (Day {selectedDay})
                     </h2>
                     <p className="text-xs text-slate-400">
                       To: {emailPreview.to} &middot; Subject:{" "}
@@ -1172,10 +1701,10 @@ export default function DsaDashboard({
                     <iframe
                       title="Email HTML preview"
                       srcDoc={emailPreview.html}
-                      className="h-[480px] w-full bg-slate-50"
+                      className="h-[460px] w-full bg-slate-50"
                     />
                   ) : (
-                    <pre className="h-[480px] overflow-auto bg-slate-950 p-4 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                    <pre className="h-[460px] overflow-auto whitespace-pre-wrap bg-slate-950 p-4 font-mono text-xs text-slate-200">
                       {emailPreview.text}
                     </pre>
                   )}
@@ -1212,15 +1741,20 @@ export default function DsaDashboard({
                 <div className="flex items-center gap-2 text-sky-400">
                   <Clock className="h-4 w-4" />
                   <h3 className="text-sm font-bold text-white">
-                    Daily Automation Setup Status
+                    Automated Daily Cron Status
                   </h3>
                 </div>
                 <ul className="mt-3 space-y-2 text-slate-300">
                   <li>
                     &bull; <strong>GitHub Action:</strong>{" "}
                     <code>.github/workflows/daily-dsa-reminder.yml</code> runs
-                    daily at 07:00 AM IST to commit progress logs &amp; send
-                    email.
+                    daily at <strong>07:00 AM IST</strong> (01:30 UTC) to
+                    commit logs &amp; send Gmail reminder.
+                  </li>
+                  <li>
+                    &bull; <strong>Vercel Cron:</strong>{" "}
+                    <code>vercel.json</code> calls{" "}
+                    <code>/api/cron/daily</code> at 07:00 AM IST.
                   </li>
                   <li>
                     &bull; <strong>Mailer Env:</strong>{" "}

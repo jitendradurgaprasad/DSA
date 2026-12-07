@@ -108,7 +108,7 @@ export function computeStats(progress: ProgressState): ComputedStats {
   }
 
   const coreIds = new Set(
-    curriculum.problems.filter((p) => p.day <= 30).map((p) => p.id)
+    curriculum.problems.filter((p) => p.topicId <= 5).map((p) => p.id)
   );
   let coreSolved = 0;
   for (const id of coreIds) {
@@ -131,6 +131,7 @@ export function computeStats(progress: ProgressState): ComputedStats {
     uniqueTotal: curriculum.meta.uniqueProblems,
     coreSolved,
     coreTotal: curriculum.meta.coreProblems,
+    reviewCount: (progress.reviewIds || []).length,
     topicsStarted,
     topicsCompleted,
     topicsCoreCompleted,
@@ -144,11 +145,13 @@ export function computeStats(progress: ProgressState): ComputedStats {
 }
 
 export const DEFAULT_PROGRESS: ProgressState = {
-  startDate: "2026-12-06",
+  startDate: "2026-12-08",
   completedIds: [],
+  reviewIds: [],
   completedAt: {},
   notes: {},
   linkedinPosts: [],
   lastDailyPush: null,
   lastEmailSent: null,
+  reminderTime: "07:00",
 };

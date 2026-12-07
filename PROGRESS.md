@@ -1,37 +1,29 @@
-# DSA Progress Log
+# Striver A2Z DSA Progress Log (Python)
 
-- **Last Sync:** 2026-12-05
-- **Active Day:** Day 1
-- **30-Day Core Sprint:** 0 / 90
-- **Total Bank:** 0 / 161 unique
-- **Core Topics Completed:** 0 / 27
+- **Last Sync:** 2026-12-07
+- **Start Date:** 2026-12-08
+- **Active Day:** Day 1 (2026-12-08)
+- **Full Striver A2Z Sheet:** 0 / 456
+- **Phase 1 Foundations (Steps 1–5):** 0 / 125
+- **Steps Completed:** 0 / 18
 
-| Topic | 30-Day Core | Total | Status |
+| Step | Core Preview | Total | Status |
 | --- | --- | --- | --- |
-| 1. Sliding Window | 0/4 | 0/6 | Pending |
-| 2. Two Pointers | 0/4 | 0/6 | Pending |
-| 3. Fast/Slow Pointers (Linked List) | 0/4 | 0/6 | Pending |
-| 4. Binary Search on Sorted Data | 0/4 | 0/6 | Pending |
-| 5. Binary Search on Answer | 0/3 | 0/6 | Pending |
-| 6. Hashing / Frequency Maps | 0/4 | 0/6 | Pending |
-| 7. Prefix Sum / Running Sum | 0/3 | 0/6 | Pending |
-| 8. Difference Array / Range Updates | 0/3 | 0/6 | Pending |
-| 9. Monotonic Stack | 0/3 | 0/6 | Pending |
-| 10. Monotonic Queue / Deque | 0/3 | 0/6 | Pending |
-| 11. Heap / Top K | 0/3 | 0/6 | Pending |
-| 12. Intervals | 0/3 | 0/6 | Pending |
-| 13. Greedy Scheduling / Sorting | 0/4 | 0/6 | Pending |
-| 14. Linked List Manipulation | 0/3 | 0/6 | Pending |
-| 15. Tree DFS | 0/4 | 0/6 | Pending |
-| 16. Tree BFS / Level Order | 0/3 | 0/6 | Pending |
-| 17. BST Problems | 0/4 | 0/6 | Pending |
-| 18. Backtracking Basics | 0/3 | 0/6 | Pending |
-| 19. Backtracking with Constraints | 0/3 | 0/6 | Pending |
-| 20. Graph BFS / DFS | 0/3 | 0/6 | Pending |
-| 21. Topological Sort / DAG | 0/3 | 0/6 | Pending |
-| 22. Union Find / DSU | 0/3 | 0/6 | Pending |
-| 23. Shortest Path | 0/3 | 0/6 | Pending |
-| 24. MST / Graph Greedy | 0/3 | 0/6 | Pending |
-| 25. Trie | 0/3 | 0/6 | Pending |
-| 26. Bit Manipulation | 0/3 | 0/6 | Pending |
-| 27. 1D DP Basics | 0/4 | 0/6 | Pending |
+| Step 1. Learn the Basics | 0/5 | 0/31 | Pending |
+| Step 2. Learn Important Sorting Techniques | 0/5 | 0/7 | Pending |
+| Step 3. Solve Problems on Arrays | 0/5 | 0/40 | Pending |
+| Step 4. Binary Search | 0/5 | 0/32 | Pending |
+| Step 5. Strings (Basic & Medium) | 0/5 | 0/15 | Pending |
+| Step 6. Learn LinkedList | 0/5 | 0/31 | Pending |
+| Step 7. Recursion (PatternWise) | 0/5 | 0/25 | Pending |
+| Step 8. Bit Manipulation | 0/5 | 0/18 | Pending |
+| Step 9. Stack & Queues | 0/5 | 0/30 | Pending |
+| Step 10. Sliding Window & Two Pointers | 0/5 | 0/12 | Pending |
+| Step 11. Heaps (Priority Queues) | 0/5 | 0/18 | Pending |
+| Step 12. Greedy Algorithms | 0/5 | 0/16 | Pending |
+| Step 13. Binary Trees | 0/5 | 0/39 | Pending |
+| Step 14. Binary Search Trees | 0/5 | 0/16 | Pending |
+| Step 15. Graphs | 0/5 | 0/54 | Pending |
+| Step 16. Dynamic Programming | 0/5 | 0/56 | Pending |
+| Step 17. Tries | 0/5 | 0/7 | Pending |
+| Step 18. Strings (Advanced Algorithms) | 0/5 | 0/9 | Pending |

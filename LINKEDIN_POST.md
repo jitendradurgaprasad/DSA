@@ -1,23 +1,25 @@
-# LinkedIn DSA Progress Tracker
+# LinkedIn Striver A2Z (Python) Tracker
 
-> **Solved Count:** **0 / 161** unique problems (**0 / 90** in 30-Day Core Sprint)
-> **Last Updated:** 2026-12-05
+> **Solved Count:** **0 / 456** problems (**0 / 125** in Phase 1 Foundations)
+> **Last Updated:** 2026-12-07
 
 ## Ready-to-Post Update (Day 1)
 
 ```text
-🚀 Day 1 / 30 — Daily DSA Tracker (0 / 161 solved)
+🚀 Day 1 / 90 — Striver A2Z DSA in Python (0 / 456 solved)
 
-Today's 3 ranked LeetCode problems:
-🎯 #1 Two Sum (Easy) — Hashing / Frequency Maps
-🎯 #217 Contains Duplicate (Easy) — Hashing / Frequency Maps
-🎯 #49 Group Anagrams (Medium) — Hashing / Frequency Maps
+Today's Striver A2Z problems:
+🎯 User Input / Output (Easy) — Step 1: Learn the Basics
+🎯 Data Types & Variables (Easy) — Step 1: Learn the Basics
+🎯 If-Else Statements (Easy) — Step 1: Learn the Basics
+🎯 Match-Case (Switch) Statement (Easy) — Step 1: Learn the Basics
+🎯 Arrays & Strings Basics (Easy) — Step 1: Learn the Basics
 
-📈 30-Day Core Sprint: 0 / 90 (0%)
-🧩 Topics Core Completed: 0 / 27
+📈 Phase 1 Foundations: 0 / 125 (0%)
+🧩 Steps Completed: 0 / 18
 
 GitHub Tracker: https://github.com/jitendradurgaprasad/DSA
 Live Checklist: https://dsa-daily-mastery.vercel.app/?day=1
 
-#DSA #LeetCode #CodingPractice #SoftwareEngineering #DailyProgress
+#DSA #Python #StriverA2Z #LeetCode #CodingPractice #DailyProgress
 ```

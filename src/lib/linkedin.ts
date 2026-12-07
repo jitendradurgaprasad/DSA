@@ -20,17 +20,17 @@ export function generateLinkedInPost(
   const problemLines = listForPost
     .map(
       (p) =>
-        `${done.has(p.id) ? "✅" : "🎯"} #${p.id} ${p.title} (${p.difficulty}) — ${p.topicName}`
+        `${done.has(p.id) ? "✅" : "🎯"} ${p.title} (${p.difficulty}) — Step ${p.topicId}: ${p.topicName}`
     )
     .join("\n");
 
   if (style === "milestone") {
     return [
-      `📊 DSA Mastery Milestone Update: ${stats.uniqueSolved} / ${stats.uniqueTotal} Problems Solved (${totalPct}%)`,
+      `📊 Striver A2Z DSA (Python) Milestone: ${stats.uniqueSolved} / ${stats.uniqueTotal} Problems Solved (${totalPct}%)`,
       "",
-      `I am working through a structured 30-day sprint covering all 27 DSA patterns (3 ranked problems/day):`,
-      `• 30-Day Core Progress: ${stats.coreSolved} / ${stats.coreTotal} (${corePct}%)`,
-      `• Topics Covered: ${stats.topicsCoreCompleted} / ${stats.totalTopics} core topics completed`,
+      `Working from beginner to advanced across all 18 Steps of Striver's A2Z DSA Sheet in Python:`,
+      `• Phase 1 Foundations (Steps 1–5): ${stats.coreSolved} / ${stats.coreTotal} (${corePct}%)`,
+      `• Steps Completed: ${stats.topicsCompleted} / ${stats.totalTopics}`,
       `• Breakdown: ${stats.easySolved} Easy | ${stats.mediumSolved} Medium | ${stats.hardSolved} Hard`,
       `• Current Streak: ${stats.streakDays} day${stats.streakDays === 1 ? "" : "s"}`,
       "",
@@ -41,46 +41,46 @@ export function generateLinkedInPost(
       `🔗 Repo: ${curriculum.meta.repoUrl}`,
       `🌐 Live Tracker: ${siteUrl}`,
       "",
-      `#DSA #LeetCode #CodingInterview #ProblemSolving #100DaysOfCode #SoftwareEngineering`,
+      `#DSA #Python #StriverA2Z #LeetCode #CodingInterview #100DaysOfCode`,
     ].join("\n");
   }
 
   if (style === "weekly") {
     const weekNum = Math.ceil(day / 7);
     return [
-      `🗓️ Week ${weekNum} DSA Check-in — ${stats.uniqueSolved} Problems Solved!`,
+      `🗓️ Week ${weekNum} Striver A2Z (Python) Check-in — ${stats.uniqueSolved} Problems Solved!`,
       "",
-      `Consistency beats intensity: 3 prioritized problems every single day across 27 core topics.`,
+      `Consistency beats intensity: 5 problems every morning on a 3-month (90-day) Python roadmap from basics to advanced graphs & DP.`,
       "",
       `Progress snapshot:`,
-      `→ Core 30-Day Sprint: ${stats.coreSolved}/${stats.coreTotal} (${corePct}%)`,
-      `→ Overall Problem Bank: ${stats.uniqueSolved}/${stats.uniqueTotal} (${totalPct}%)`,
-      `→ Topics Mastered (Core): ${stats.topicsCoreCompleted}/${stats.totalTopics}`,
+      `→ Full A2Z Sheet: ${stats.uniqueSolved}/${stats.uniqueTotal} (${totalPct}%)`,
+      `→ Phase 1 Foundations: ${stats.coreSolved}/${stats.coreTotal} (${corePct}%)`,
+      `→ Steps Completed: ${stats.topicsCompleted}/${stats.totalTopics}`,
       "",
       `Highlights from Day ${day}:`,
       problemLines,
       "",
-      `What pattern are you practicing this week?`,
+      `What DSA pattern are you practicing in Python this week?`,
       `Repo: ${curriculum.meta.repoUrl}`,
       "",
-      `#DataStructures #Algorithms #LeetCode #InterviewPrep #Consistency`,
+      `#DataStructures #Algorithms #Python #StriverA2Z #Consistency`,
     ].join("\n");
   }
 
   return [
-    `🚀 Day ${day} / 30 — Daily DSA Tracker (${stats.uniqueSolved} / ${stats.uniqueTotal} solved)`,
+    `🚀 Day ${day} / ${curriculum.meta.totalDays} — Striver A2Z DSA in Python (${stats.uniqueSolved} / ${stats.uniqueTotal} solved)`,
     "",
-    `Today's 3 ranked LeetCode problems:`,
+    `Today's problems:`,
     problemLines,
     "",
-    `📈 30-Day Core Sprint: ${stats.coreSolved} / ${stats.coreTotal} (${corePct}%)`,
-    `🧩 Topics Completed: ${stats.topicsCoreCompleted} / ${stats.totalTopics}`,
+    `📈 Phase 1 Foundations: ${stats.coreSolved} / ${stats.coreTotal} (${corePct}%)`,
+    `🧩 Steps Completed: ${stats.topicsCompleted} / ${stats.totalTopics}`,
     `🔥 Streak: ${stats.streakDays} day${stats.streakDays === 1 ? "" : "s"}`,
     "",
     `Daily progress pushed to GitHub automatically: ${curriculum.meta.repoUrl}`,
     `Live checklist: ${siteUrl}/?day=${day}`,
     "",
-    `#DSA #LeetCode #CodingPractice #SoftwareEngineering #DailyProgress`,
+    `#DSA #Python #StriverA2Z #LeetCode #CodingPractice #DailyProgress`,
   ].join("\n");
 }
 
@@ -102,10 +102,10 @@ export function buildLinkedInMarkdown(
           .join("\n")
       : "| _No posts logged yet_ | - | - | - |";
 
-  return `# LinkedIn DSA Progress Tracker
+  return `# LinkedIn Striver A2Z (Python) Tracker
 
-> **Solved Count:** **${stats.uniqueSolved} / ${stats.uniqueTotal}** unique problems (**${stats.coreSolved} / ${stats.coreTotal}** in 30-Day Core Sprint)
-> **Topics Core-Completed:** **${stats.topicsCoreCompleted} / ${stats.totalTopics}**
+> **Solved Count:** **${stats.uniqueSolved} / ${stats.uniqueTotal}** problems (**${stats.coreSolved} / ${stats.coreTotal}** in Phase 1 Foundations)
+> **Steps Completed:** **${stats.topicsCompleted} / ${stats.totalTopics}**
 
 ## Ready-to-Post LinkedIn Update (Day ${stats.currentDay})
 
@@ -115,7 +115,7 @@ ${post}
 
 ## Post Log
 
-| Date | Day | Core Solved | Total Solved |
+| Date | Day | Foundations | Total Solved |
 | --- | --- | --- | --- |
 ${historyRows}
 `;
@@ -132,27 +132,26 @@ export function buildProgressMarkdown(progress: ProgressState): string {
       const status =
         solved === t.problemIds.length
           ? "Completed"
-          : coreSolved === t.coreIds.length
-          ? "Core Done"
           : solved > 0
           ? "In Progress"
           : "Pending";
-      return `| ${t.id}. ${t.name} | ${coreSolved}/${t.coreIds.length} | ${solved}/${t.problemIds.length} | ${status} |`;
+      return `| Step ${t.id}. ${t.name} | ${coreSolved}/${t.coreIds.length} | ${solved}/${t.problemIds.length} | ${status} |`;
     })
     .join("\n");
 
-  return `# DSA Progress Log
+  return `# Striver A2Z DSA Progress Log (Python)
 
-- **30-Day Core Sprint:** ${stats.coreSolved} / ${stats.coreTotal} solved
-- **Full Problem Bank:** ${stats.uniqueSolved} / ${stats.uniqueTotal} unique problems solved
-- **Topics Core-Completed:** ${stats.topicsCoreCompleted} / ${stats.totalTopics}
+- **Start Date:** ${progress.startDate || curriculum.meta.startDate}
+- **Full A2Z Sheet:** ${stats.uniqueSolved} / ${stats.uniqueTotal} problems solved
+- **Phase 1 Foundations (Steps 1–5):** ${stats.coreSolved} / ${stats.coreTotal} solved
+- **Steps Completed:** ${stats.topicsCompleted} / ${stats.totalTopics}
 - **Difficulty Split:** Easy ${stats.easySolved} | Medium ${stats.mediumSolved} | Hard ${stats.hardSolved}
 - **Current Streak:** ${stats.streakDays} day(s)
 - **Active Day:** Day ${stats.currentDay}
 
-## Topic Breakdown
+## 18-Step Striver A2Z Breakdown
 
-| Topic | 30-Day Core | Total (6/topic) | Status |
+| Step | Core Preview | Total | Status |
 | --- | --- | --- | --- |
 ${topicRows}
 `;

@@ -1,4 +1,9 @@
-import { computeStats, curriculum, getDayPlan, getDayProblems } from "./curriculum";
+import {
+  computeStats,
+  curriculum,
+  getDayPlan,
+  getDayProblems,
+} from "./curriculum";
 import type { ProgressState } from "./types";
 
 export interface FormattedReminderEmail {
@@ -13,7 +18,7 @@ export interface FormattedReminderEmail {
 }
 
 /**
- * Formats an anti-spam-compliant daily DSA email for Gmail.
+ * Formats an anti-spam-compliant daily Striver A2Z (Python) email for Gmail.
  *
  * Key Gmail inbox-placement practices applied:
  * 1. Self-addressed authenticated SMTP (mjdp4317@gmail.com -> mjdp4317@gmail.com)
@@ -21,7 +26,7 @@ export interface FormattedReminderEmail {
  * 2. True multipart/alternative: complete, readable text/plain alongside clean HTML.
  * 3. High text-to-HTML ratio, zero tracking pixels, zero external images,
  *    zero spam trigger keywords or excessive capitalization/exclamation marks.
- * 4. Standard HTTPS links directly to leetcode.com and the deployed Vercel checklist.
+ * 4. Standard HTTPS links directly to LeetCode / takeUforward and your Vercel checklist.
  */
 export function buildDailyReminderEmail(
   progress: ProgressState,
@@ -47,33 +52,38 @@ export function buildDailyReminderEmail(
   const recipient = curriculum.meta.recipientEmail;
   const sender = process.env.GMAIL_USER || recipient;
 
-  const subject = `Day ${String(day).padStart(2, "0")} DSA Plan: ${problems
-    .map((p) => `#${p.id}`)
+  const subject = `Day ${String(day).padStart(2, "0")} Striver A2Z (Python): ${problems
+    .map((p) => (p.leetcodeId ? `#${p.leetcodeId}` : p.title))
+    .slice(0, 2)
     .join(", ")} (${dayPlan.topics[0]})`;
 
   const plainLines = [
     `Hi Jitendra,`,
     ``,
-    `Here is your Day ${day} DSA plan (${dayPlan.phase}) — 3 ranked problems for today:`,
+    `Good morning! Here is your Day ${day} of ${curriculum.meta.totalDays} (3-Month Sprint) Striver A2Z DSA (Python) plan (${dayPlan.phase}) — ${problems.length} problems:`,
+    `Scheduled Date: ${dayPlan.date}`,
     ``,
     ...problems.map((p, idx) => {
       const status = done.has(p.id) ? "[Done]" : "[Todo]";
+      const idLabel = p.leetcodeId ? `LC #${p.leetcodeId}` : `A2Z #${p.id}`;
       return [
-        `${idx + 1}. ${status} #${p.id} ${p.title} (${p.difficulty})`,
-        `   Topic: ${p.topicName} | Importance Rank: #${p.globalRank} (Topic Priority #${p.topicRank})`,
+        `${idx + 1}. ${status} ${p.title} (${idLabel} | ${p.difficulty})`,
+        `   Step ${p.topicId}: ${p.topicName} (${p.subStep})`,
         `   Why it matters: ${p.whyImportant}`,
-        `   LeetCode link: ${p.url}`,
+        `   Python Tip: ${p.pythonTip}`,
+        `   Practice (${p.platform}): ${p.url}`,
       ].join("\n");
     }),
     ``,
     `Progress summary:`,
-    `- 30-Day Core Sprint: ${stats.coreSolved}/${stats.coreTotal} solved`,
-    `- Full Problem Bank: ${stats.uniqueSolved}/${stats.uniqueTotal} unique solved`,
-    `- Topics Core Completed: ${stats.topicsCoreCompleted}/${stats.totalTopics}`,
+    `- Full Striver A2Z Sheet: ${stats.uniqueSolved}/${stats.uniqueTotal} solved`,
+    `- Phase 1 Foundations (Steps 1-5): ${stats.coreSolved}/${stats.coreTotal} solved`,
+    `- Steps Completed: ${stats.topicsCompleted}/${stats.totalTopics}`,
     ``,
-    `Once you finish a problem, open your checklist link below to tick it off and update your LinkedIn tracker:`,
+    `Open today's checklist to tick off completed problems, save Python notes, or review the Step Guide:`,
     `${checklistUrl}`,
     ``,
+    `takeUforward Sheet: ${curriculum.meta.tufSheetUrl}`,
     `GitHub Repo: ${curriculum.meta.repoUrl}`,
   ];
 
@@ -88,23 +98,29 @@ export function buildDailyReminderEmail(
           : p.difficulty === "Medium"
           ? "#b45309"
           : "#be123c";
-      const statusLabel = isDone ? "Completed" : `Priority #${idx + 1}`;
+      const statusLabel = isDone ? "Completed" : `Problem #${idx + 1}`;
+      const idLabel = p.leetcodeId ? `LC #${p.leetcodeId}` : `A2Z #${p.id}`;
       return `
         <tr>
           <td style="padding:14px 16px;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;">
             <div style="font-size:12px;color:#475569;margin-bottom:4px;">
-              <strong>${statusLabel}</strong> &middot; ${escapeHtml(p.topicName)} &middot;
+              <strong>${statusLabel}</strong> &middot; Step ${p.topicId}: ${escapeHtml(p.topicName)} &middot;
               <span style="color:${diffColor};font-weight:600;">${p.difficulty}</span>
-              ${p.paid ? " &middot; LeetCode Premium" : ""}
             </div>
-            <div style="font-size:16px;font-weight:600;color:#0f172a;margin-bottom:6px;">
-              #${p.id}. ${escapeHtml(p.title)}
+            <div style="font-size:16px;font-weight:600;color:#0f172a;margin-bottom:4px;">
+              ${escapeHtml(p.title)} <span style="font-size:12px;font-weight:500;color:#64748b;">(${idLabel})</span>
             </div>
-            <div style="font-size:13px;color:#334155;line-height:1.45;margin-bottom:10px;">
+            <div style="font-size:12px;color:#64748b;margin-bottom:8px;">
+              ${escapeHtml(p.subStep)}
+            </div>
+            <div style="font-size:13px;color:#334155;line-height:1.45;margin-bottom:8px;">
               ${escapeHtml(p.whyImportant)}
             </div>
+            <div style="font-size:12px;color:#0369a1;background:#f0f9ff;padding:8px 10px;border-radius:6px;margin-bottom:10px;">
+              <strong>Python Tip:</strong> ${escapeHtml(p.pythonTip)}
+            </div>
             <a href="${p.url}" style="display:inline-block;font-size:13px;font-weight:600;color:#2563eb;text-decoration:underline;">
-              Solve #${p.id} on LeetCode &rarr;
+              Solve on ${escapeHtml(p.platform)} &rarr;
             </a>
           </td>
         </tr>
@@ -119,40 +135,35 @@ export function buildDailyReminderEmail(
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc;padding:24px 12px;">
+<body style="margin:0;padding:24px 12px;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;">
-          <tr>
-            <td>
-              <p style="margin:0 0 6px 0;font-size:12px;color:#475569;">
-                Day ${day} of ${curriculum.meta.coreDays} (${escapeHtml(dayPlan.phase)})
-              </p>
-              <h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;color:#0f172a;">
-                Today's 3 Ranked DSA Problems
-              </h1>
-              <p style="margin:0 0 18px 0;font-size:14px;line-height:1.5;color:#334155;">
-                Hi Jitendra, here are your 3 problems ordered by learning importance for today.
-                Solved so far: <strong>${stats.uniqueSolved}/${stats.uniqueTotal}</strong> total
-                (${stats.coreSolved}/${stats.coreTotal} in the 30-day core plan).
-              </p>
+      <td>
+        <p style="margin:0 0 6px 0;font-size:12px;color:#475569;">
+          Day ${day} of ${curriculum.meta.totalDays} &middot; ${escapeHtml(dayPlan.date)} &middot; ${escapeHtml(dayPlan.phase)}
+        </p>
+        <h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;color:#0f172a;">
+          Today's Striver A2Z DSA (Python) Plan
+        </h1>
+        <p style="margin:0 0 18px 0;font-size:14px;line-height:1.5;color:#334155;">
+          Hi Jitendra, here are your ${problems.length} beginner-to-advanced problems for today.
+          Solved so far: <strong>${stats.uniqueSolved}/${stats.uniqueTotal}</strong> across 18 Steps
+          (${stats.coreSolved}/${stats.coreTotal} in Phase 1 Foundations).
+        </p>
 
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                ${problemCardsHtml}
-              </table>
-
-              <p style="margin:18px 0 8px 0;font-size:14px;line-height:1.5;color:#0f172a;">
-                Open your Day ${day} checklist to mark solved problems:<br />
-                <a href="${checklistUrl}" style="color:#2563eb;font-weight:600;text-decoration:underline;">${checklistUrl}</a>
-              </p>
-
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;">
-                GitHub Tracker: <a href="${curriculum.meta.repoUrl}" style="color:#475569;">${curriculum.meta.repoUrl}</a>
-              </p>
-            </td>
-          </tr>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          ${problemCardsHtml}
         </table>
+
+        <p style="margin:18px 0 8px 0;font-size:14px;line-height:1.5;color:#0f172a;">
+          Open your Day ${day} checklist to mark solved problems:<br />
+          <a href="${checklistUrl}" style="color:#2563eb;font-weight:600;text-decoration:underline;">${checklistUrl}</a>
+        </p>
+
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;">
+          Striver A2Z Sheet: <a href="${curriculum.meta.tufSheetUrl}" style="color:#475569;">takeUforward</a> &middot;
+          GitHub Tracker: <a href="${curriculum.meta.repoUrl}" style="color:#475569;">${curriculum.meta.repoUrl}</a>
+        </p>
       </td>
     </tr>
   </table>
@@ -161,7 +172,7 @@ export function buildDailyReminderEmail(
 
   return {
     to: recipient,
-    from: `Jitendra DSA Tracker <${sender}>`,
+    from: `Jitendra Striver A2Z Tracker <${sender}>`,
     replyTo: sender,
     subject,
     text,
@@ -198,6 +209,6 @@ export const ANTI_SPAM_PRACTICES = [
   {
     title: "Deterministic Subject & Direct Links",
     detail:
-      "Consistent informational subject (Day NN DSA Plan: #IDs) and direct leetcode.com + Vercel checklist URLs.",
+      "Clean Striver A2Z Day-XX subject line and direct HTTPS links to LeetCode, takeUforward, and your Vercel checklist.",
   },
 ];

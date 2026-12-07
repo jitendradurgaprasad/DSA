@@ -14,7 +14,7 @@ export default async function HomePage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
-          Loading DSA 30-Day Mastery...
+          Loading Striver A2Z DSA (Python) Tracker...
         </div>
       }
     >

@@ -1,10 +1,11 @@
-# DSA 30-Day Mastery Tracker
+# Striver's A2Z DSA Mastery Tracker (Python Edition)
 
-Structured daily DSA tracker for **27 core topics (162 topic entries / 161 unique LeetCode problems)**, ranked in order of importance to learn at **3 problems/day**.
+Complete beginner-to-advanced daily tracker for **Striver's A2Z DSA Sheet** (**456 problems across all 18 Steps**), customized for **Python** on a **3-Month (90-Day) Schedule** (`2026-12-08` → `2027-03-07`, 5 problems/day for Days 1–84 and 6/day for Days 85–90).
 
-- **30-Day Core Sprint (Days 1–30, 90 Problems):** Covers **all 27 topics** with the highest-ROI free LeetCode problems in 1 month.
-- **Extended Mastery (Days 31–54, 72 Slots):** Completes every remaining problem in the 162-problem bank.
-- **Daily GitHub Sync & Email Reminder:** Automated via `.github/workflows/daily-dsa-reminder.yml` + Vercel API routes, sending clean anti-spam emails to `mjdp4317@gmail.com` with a direct button to open today's checklist.
+- **Beginner DSA Topic Guide (18 Steps):** Understand what every DSA topic is, real-world analogies, and the exact Python built-ins (`collections`, `heapq`, `bisect`, `functools.lru_cache`) before starting Day 1.
+- **4 Phases / 18 Steps:** Foundations (Steps 1–5) → Core Data Structures & Recursion (Steps 6–12) → Trees, Graphs & DP (Steps 13–16) → Tries & Advanced Strings (Steps 17–18).
+- **Daily GitHub Sync & Email Reminder:** Automated via `.github/workflows/daily-dsa-reminder.yml` + Vercel `/api/cron/daily` at **07:00 AM IST**, sending clean anti-spam Gmail reminders with Python tips to `mjdp4317@gmail.com`.
+- **Browser Desktop Notifications:** One-click desktop notification permissions + custom daily reminder time check right inside the web app.
 - **LinkedIn Progress Tracker:** Live solved counter + ready-to-share LinkedIn post drafts synced in [`LINKEDIN_POST.md`](./LINKEDIN_POST.md).
 
 ## Environment Variables (Vercel & GitHub Secrets)

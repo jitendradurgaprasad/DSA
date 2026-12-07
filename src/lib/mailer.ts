@@ -36,7 +36,7 @@ export async function sendFormattedEmail(
     text: email.text,
     html: email.html,
     headers: {
-      "X-Entity-Ref-ID": `dsa-day-${email.day}`,
+      "X-Entity-Ref-ID": `striver-a2z-day-${email.day}`,
     },
   });
 

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DSA Daily Mastery — 30-Day Ranked LeetCode Tracker",
+  title: "Striver A2Z DSA Tracker (Python) — Beginner to Advanced",
   description:
-    "Solve 3 ranked DSA problems daily across 27 topics in 30 days, synced to GitHub with daily anti-spam Gmail reminders and LinkedIn progress tracking.",
+    "Track all 456 problems across 18 Steps of Striver's A2Z DSA Sheet in Python, with a beginner topic guide, GitHub sync, daily Gmail reminders, and browser notifications.",
 };
 
 export default function RootLayout({
