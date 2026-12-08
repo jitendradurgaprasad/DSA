@@ -5,7 +5,10 @@
   "completedAt": {},
   "notes": {},
   "linkedinPosts": [],
-  "lastDailyPush": "2026-12-07",
-  "lastEmailSent": null,
+  "lastDailyPush": "2026-12-08",
+  "lastEmailSent": {
+    "date": "2026-12-08",
+    "day": 1
+  },
   "reminderTime": "07:00"
 }
