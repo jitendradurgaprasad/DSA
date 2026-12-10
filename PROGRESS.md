@@ -1,11 +1,14 @@
 # Striver A2Z DSA Progress Log (Python)
 
-- **Last Sync:** 2026-12-07
 - **Start Date:** 2026-12-08
-- **Active Day:** Day 1 (2026-12-08)
-- **Full Striver A2Z Sheet:** 0 / 456
-- **Phase 1 Foundations (Steps 1–5):** 0 / 125
+- **Full A2Z Sheet:** 0 / 456 problems solved
+- **Phase 1 Foundations (Steps 1–5):** 0 / 125 solved
 - **Steps Completed:** 0 / 18
+- **Difficulty Split:** Easy 0 | Medium 0 | Hard 0
+- **Current Streak:** 0 day(s)
+- **Active Day:** Day 1
+
+## 18-Step Striver A2Z Breakdown
 
 | Step | Core Preview | Total | Status |
 | --- | --- | --- | --- |
